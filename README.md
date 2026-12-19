@@ -73,6 +73,9 @@ mecpa-meal-system/
 
 ## 4. Setting it up
 
+Run the Laravel API and Vue frontend as separate native processes; Docker is not
+required.
+
 ### Backend
 
 Requires PHP 8.2+, Composer, and MySQL.
@@ -147,7 +150,8 @@ browser, no app install needed.
 For real deployment (not just testing on one Wi-Fi network), build the frontend with
 `npm run build` and serve the `dist/` folder from a proper web server (e.g. behind the
 same domain as the API, or on any static host), and point `VITE_API_URL` at your live
-API URL before building.
+API URL before building. Run the Laravel API behind a PHP-compatible web server such
+as Apache or Nginx.
 
 ## 5. How the roles work
 
