@@ -113,6 +113,19 @@ class FundraisingController extends Controller
         return $campaign->fresh();
     }
 
+    public function updateProgressVisibility(Request $request, FundraisingCampaign $campaign)
+    {
+        abort_unless($campaign->organization_id === $this->organizationId($request), 404);
+
+        $data = $request->validate([
+            'show_progress' => 'required|boolean',
+        ]);
+
+        $campaign->update($data);
+
+        return $campaign->fresh();
+    }
+
     public function financeSummary(Request $request)
     {
         $organizationId = $this->organizationId($request);

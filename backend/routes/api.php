@@ -154,6 +154,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/admin/fundraising-donations/pending', [FundraisingController::class, 'adminDonations']);
         Route::post('/admin/fundraisers/photo', [FundraisingController::class, 'uploadPhoto']);
         Route::post('/admin/fundraisers', [FundraisingController::class, 'store']);
+        Route::patch('/admin/fundraisers/{campaign}/progress', [FundraisingController::class, 'updateProgressVisibility']);
         Route::post('/admin/fundraisers/{campaign}/publish', [FundraisingController::class, 'publish']);
         Route::post('/admin/fundraising-donations/{donation}/verify', [FundraisingController::class, 'verifyDonation']);
     });
