@@ -124,7 +124,7 @@ async function create() {
 
   creatingProject.value = true
   try {
-    const { data } = await api.post('/projects', form.value)
+    const { data } = await api.post('/projects', form.value, { timeout: 15000 })
     projects.value = [data, ...projects.value]
     showCreate.value = false
     form.value = { code: '', name: '', theme: '', donor_funder: '' }
@@ -133,9 +133,11 @@ async function create() {
     createError.value = validationErrors
       ? Object.values(validationErrors).flat().join(' ')
       : error.response?.data?.message
-        || (!error.response
-          ? 'Could not reach the API. Check that Laravel is running and VITE_API_URL is correct.'
-          : 'Unable to create the project. Please try again.')
+        || (['ECONNABORTED', 'ETIMEDOUT'].includes(error.code)
+          ? 'The request timed out. Check that MySQL is running and Laravel can connect to the database.'
+          : !error.response
+            ? 'Could not reach the API. Check that Laravel is running and VITE_API_URL is correct.'
+            : 'Unable to create the project. Please try again.')
   } finally {
     creatingProject.value = false
   }
