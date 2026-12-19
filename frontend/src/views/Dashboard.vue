@@ -27,7 +27,7 @@
       <h2 class="font-medium text-navy-900 mb-3">Start data collection</h2>
       <div v-for="p in projects" :key="p.id" class="mb-3">
         <div class="text-sm font-medium text-slate-700 mb-1">{{ p.name }}</div>
-        <RouterLink v-for="f in p.forms" :key="f.id" :to="`/collect/${f.id}`"
+        <RouterLink v-for="f in p.forms" :key="f.id" :to="{ name: 'collect', params: { formId: f.id } }"
           class="inline-block bg-navy-800 text-white text-sm rounded-lg px-3 py-2 mr-2 mb-2 hover:bg-navy-700">
           {{ f.title }}
         </RouterLink>

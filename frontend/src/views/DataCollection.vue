@@ -1,5 +1,15 @@
 <template>
-  <div v-if="form" class="mx-auto max-w-3xl pb-24">
+  <div v-if="loadingForm" class="mx-auto max-w-3xl rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 shadow-sm" role="status">
+    Loading form…
+  </div>
+
+  <div v-else-if="formLoadError" class="mx-auto max-w-3xl rounded-xl border border-red-200 bg-white p-6 shadow-sm" role="alert">
+    <h1 class="font-semibold text-slate-800">Could not load this form</h1>
+    <p class="mt-2 text-sm text-red-700">{{ formLoadError }}</p>
+    <RouterLink :to="{ name: 'projects' }" class="mt-4 inline-block text-sm font-medium text-navy-800 hover:underline">Back to projects</RouterLink>
+  </div>
+
+  <div v-else-if="form" class="mx-auto max-w-3xl pb-24">
     <div class="mb-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -161,6 +171,8 @@ import { queueSubmission, readOfflineQueue, rebuildFormDataFromQueue, writeOffli
 const route = useRoute()
 const auth = useAuthStore()
 const form = ref(null)
+const loadingForm = ref(true)
+const formLoadError = ref('')
 const current = ref(0)
 const answers = ref({})
 const ratings = ref({})
@@ -325,28 +337,40 @@ async function flushOfflineQueue() {
   writeOfflineQueue(remaining)
 }
 
-onMounted(async () => {
-  const { data } = await api.get(`/forms/${route.params.formId}`)
-  form.value = data
-  answers.value['a1_date'] = new Date().toISOString().slice(0, 10)
-  recordedAt.value = new Date().toLocaleString()
-
-  const savedDraft = localStorage.getItem(`impactrace-draft-${route.params.formId}`)
-  if (savedDraft) {
-    try {
-      const draft = JSON.parse(savedDraft)
-      Object.assign(answers.value, draft.answers || {})
-      Object.assign(ratings.value, draft.ratings || {})
-      if (draft.gps) gps.value = draft.gps
-      draftStatus.value = `Draft restored from ${draft.savedAt}`
-    } catch (error) {
-      console.warn('Unable to restore draft', error)
+async function loadForm() {
+  try {
+    const { data } = await api.get(`/forms/${route.params.formId}`)
+    if (!Array.isArray(data?.form_schema?.sections)) {
+      throw new Error('This form has an invalid schema. Ask your project administrator to review it.')
     }
-  }
 
-  flushOfflineQueue()
-  window.addEventListener('online', flushOfflineQueue)
-})
+    form.value = data
+    answers.value['a1_date'] = new Date().toISOString().slice(0, 10)
+    recordedAt.value = new Date().toLocaleString()
+
+    const savedDraft = localStorage.getItem(`impactrace-draft-${route.params.formId}`)
+    if (savedDraft) {
+      try {
+        const draft = JSON.parse(savedDraft)
+        Object.assign(answers.value, draft.answers || {})
+        Object.assign(ratings.value, draft.ratings || {})
+        if (draft.gps) gps.value = draft.gps
+        draftStatus.value = `Draft restored from ${draft.savedAt}`
+      } catch (error) {
+        console.warn('Unable to restore draft', error)
+      }
+    }
+
+    flushOfflineQueue()
+    window.addEventListener('online', flushOfflineQueue)
+  } catch (error) {
+    formLoadError.value = error.response?.data?.message || error.message || 'Please check your connection and try again.'
+  } finally {
+    loadingForm.value = false
+  }
+}
+
+onMounted(loadForm)
 
 onBeforeUnmount(() => window.removeEventListener('online', flushOfflineQueue))
 

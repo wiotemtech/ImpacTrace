@@ -13,7 +13,7 @@
       <ul class="divide-y text-sm">
         <li v-for="f in project.forms" :key="f.id" class="py-2 flex justify-between items-center">
           <span>{{ f.title }} <span class="text-slate-400">v{{ f.version }}</span></span>
-          <RouterLink :to="`/collect/${f.id}`" class="text-navy-700 hover:underline">Collect data →</RouterLink>
+          <RouterLink :to="{ name: 'collect', params: { formId: f.id } }" class="text-navy-700 hover:underline">Collect data →</RouterLink>
         </li>
       </ul>
 
