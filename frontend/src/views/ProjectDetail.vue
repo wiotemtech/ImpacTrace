@@ -112,13 +112,55 @@
     </div>
 
     <div class="bg-white rounded-xl p-5 shadow-sm border">
-      <h2 class="font-medium text-navy-900 mb-3">Officers on this project</h2>
-      <ul class="text-sm divide-y">
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="font-medium text-navy-900">Officers on this project</h2>
+          <p class="mt-1 text-sm text-slate-500">Choose the M&E, Project, and Field Officers who can work on this project.</p>
+        </div>
+        <button v-if="auth.canManageProjects" type="button" @click="openOfficerEditor" class="rounded-lg bg-navy-800 px-3 py-2 text-sm font-medium text-white hover:bg-navy-700">
+          Assign officers
+        </button>
+      </div>
+
+      <ul v-if="project.officers?.length" class="text-sm divide-y">
         <li v-for="o in project.officers" :key="o.id" class="py-2 flex justify-between">
           <span>{{ o.name }}</span>
           <span class="text-slate-400 uppercase text-xs">{{ o.role }}</span>
         </li>
       </ul>
+      <p v-else class="text-sm text-slate-500">No officers have been assigned yet.</p>
+
+      <div v-if="showOfficerEditor" class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+        <div class="mb-3 flex items-start justify-between gap-3">
+          <div>
+            <h3 class="font-medium text-slate-800">Assign project officers</h3>
+            <p class="mt-1 text-sm text-slate-500">Select everyone who should have access. Existing assignments are checked.</p>
+          </div>
+          <button type="button" @click="showOfficerEditor = false" class="text-sm text-slate-500 hover:text-slate-800">Close</button>
+        </div>
+
+        <p v-if="loadingOfficerCandidates" class="py-3 text-sm text-slate-500" role="status">Loading organisation officers…</p>
+        <div v-else-if="availableOfficers.length" class="max-h-72 space-y-2 overflow-y-auto">
+          <label v-for="officer in availableOfficers" :key="officer.id" class="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 bg-white p-3">
+            <input v-model="selectedOfficerIds" type="checkbox" :value="officer.id" :disabled="!officer.is_active && !selectedOfficerIds.includes(officer.id)" />
+            <span class="min-w-0 flex-1">
+              <span class="block text-sm font-medium text-slate-800">{{ officer.name }}</span>
+              <span class="block text-xs uppercase text-slate-500">{{ officer.role }}<span v-if="!officer.is_active"> · inactive</span></span>
+            </span>
+          </label>
+        </div>
+        <p v-else-if="!loadingOfficerCandidates && !officerError" class="rounded-lg bg-white p-3 text-sm text-slate-500">
+          No eligible officers found. Add M&E, Project, or Field Officer accounts first.
+        </p>
+
+        <p v-if="officerError" class="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700" role="alert">{{ officerError }}</p>
+        <div class="mt-4 flex justify-end gap-2">
+          <button type="button" @click="showOfficerEditor = false" :disabled="savingOfficerAssignments" class="rounded-lg px-3 py-2 text-sm text-slate-600 disabled:opacity-50">Cancel</button>
+          <button type="button" @click="saveOfficerAssignments" :disabled="loadingOfficerCandidates || savingOfficerAssignments || !!officerError" class="rounded-lg bg-navy-800 px-4 py-2 text-sm font-medium text-white hover:bg-navy-700 disabled:cursor-not-allowed disabled:opacity-50">
+            {{ savingOfficerAssignments ? 'Saving…' : 'Save assignments' }}
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 </template>
@@ -134,6 +176,12 @@ const auth = useAuthStore()
 const project = ref(null)
 const showBuilder = ref(false)
 const newFormTitle = ref('')
+const showOfficerEditor = ref(false)
+const availableOfficers = ref([])
+const selectedOfficerIds = ref([])
+const loadingOfficerCandidates = ref(false)
+const savingOfficerAssignments = ref(false)
+const officerError = ref('')
 let nextSchemaId = 1
 const newFormSchema = ref(createBlankSchema())
 const schemaJson = ref('')
@@ -215,6 +263,42 @@ const canCreateForm = computed(() => (
 async function load() {
   const { data } = await api.get(`/projects/${route.params.id}`)
   project.value = data
+}
+
+async function openOfficerEditor() {
+  showOfficerEditor.value = true
+  officerError.value = ''
+  selectedOfficerIds.value = (project.value?.officers || []).map((officer) => officer.id)
+  loadingOfficerCandidates.value = true
+
+  try {
+    const { data } = await api.get(`/projects/${route.params.id}/officer-candidates`)
+    availableOfficers.value = data
+  } catch (error) {
+    officerError.value = error.response?.data?.message || 'Could not load officers for this project.'
+  } finally {
+    loadingOfficerCandidates.value = false
+  }
+}
+
+async function saveOfficerAssignments() {
+  savingOfficerAssignments.value = true
+  officerError.value = ''
+
+  try {
+    const { data } = await api.put(`/projects/${route.params.id}`, {
+      officer_ids: selectedOfficerIds.value,
+    })
+    project.value = { ...project.value, officers: data.officers }
+    showOfficerEditor.value = false
+  } catch (error) {
+    const validationErrors = error.response?.data?.errors
+    officerError.value = validationErrors
+      ? Object.values(validationErrors).flat().join(' ')
+      : error.response?.data?.message || 'Could not save officer assignments.'
+  } finally {
+    savingOfficerAssignments.value = false
+  }
 }
 
 function startBlankForm() {

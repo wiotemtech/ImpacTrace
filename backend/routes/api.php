@@ -53,6 +53,8 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::post('/projects', [ProjectController::class, 'store']);
             Route::put('/projects/{project}', [ProjectController::class, 'update']);
         });
+        Route::get('/projects/{project}/officer-candidates', [ProjectController::class, 'officerCandidates'])
+            ->middleware('role:ed,meo');
 
         // --- Dynamic forms (create/edit: super_admin on behalf of org, ed, meo) ---
         Route::get('/projects/{project}/forms', [ProjectFormController::class, 'index']);
