@@ -12,10 +12,12 @@ class ApiDonateController extends Controller
     public function createPayment(Request $request)
     {
         $data = $request->validate([
-            'amount' => ['required', 'numeric', 'min:1000'],
+            'amount' => ['required', 'numeric', 'min:10'],
             'description' => ['required', 'string', 'max:255'],
             'email' => ['nullable', 'email', 'max:255'],
             'callback_url' => ['required', 'url', 'max:2048'],
+        ], [
+            'amount.min' => 'The amount must be at least USD 10.',
         ]);
 
         $baseUrl = 'https://pay.pesapal.com/v3';

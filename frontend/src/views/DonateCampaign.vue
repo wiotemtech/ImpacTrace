@@ -92,7 +92,7 @@
             >Amount (USD)<input
               v-model.number="form.amount_ugx"
               required
-              min="100"
+              min="10"
               type="number"
               class="mt-1 w-full rounded-lg border p-3"
           /></label>
