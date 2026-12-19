@@ -11,7 +11,7 @@
         </select>
       </div>
 
-      <button v-if="auth.canManageProjects" @click="showCreate = true" class="bg-navy-800 text-white text-sm rounded-lg px-4 py-2">
+      <button v-if="auth.canManageProjects" @click="openCreate" class="bg-navy-800 text-white text-sm rounded-lg px-4 py-2">
         + New project
       </button>
     </div>
@@ -28,25 +28,40 @@
       </RouterLink>
     </div>
 
-    <!-- Minimal create-project modal -->
     <div v-if="showCreate" class="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50">
-      <div class="bg-white rounded-xl p-6 w-full max-w-md">
+      <form class="max-h-[90vh] overflow-y-auto bg-white rounded-xl p-6 w-full max-w-md" @submit.prevent="create">
         <h2 class="font-medium text-navy-900 mb-4">New project</h2>
         <div class="space-y-3">
-          <input v-model="form.code" placeholder="Project code (e.g. MECPA-REACT-2027)" class="w-full rounded-lg border-slate-300" />
-          <input v-model="form.name" placeholder="Project name" class="w-full rounded-lg border-slate-300" />
-          <input v-model="form.theme" placeholder="Theme (optional)" class="w-full rounded-lg border-slate-300" />
-          <input v-model="form.donor_funder" placeholder="Donor / funder (optional)" class="w-full rounded-lg border-slate-300" />
+          <label for="project-code" class="block text-sm font-medium text-slate-700">
+            Project code <span class="text-red-600">*</span>
+          </label>
+          <input id="project-code" v-model.trim="form.code" required maxlength="100" placeholder="e.g. MECPA-REACT-2027" class="w-full rounded-lg border-slate-300" />
+
+          <label for="project-name" class="block text-sm font-medium text-slate-700">
+            Project name <span class="text-red-600">*</span>
+          </label>
+          <input id="project-name" v-model.trim="form.name" required maxlength="255" placeholder="Enter a project name" class="w-full rounded-lg border-slate-300" />
+
+          <label for="project-theme" class="block text-sm font-medium text-slate-700">Theme (optional)</label>
+          <input id="project-theme" v-model.trim="form.theme" maxlength="255" placeholder="e.g. Climate resilience" class="w-full rounded-lg border-slate-300" />
+
+          <label for="project-funder" class="block text-sm font-medium text-slate-700">Donor / funder (optional)</label>
+          <input id="project-funder" v-model.trim="form.donor_funder" maxlength="255" placeholder="Enter donor or funder" class="w-full rounded-lg border-slate-300" />
         </div>
+
+        <p v-if="createError" class="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700" role="alert">{{ createError }}</p>
+
         <div class="flex justify-end gap-2 mt-5">
-          <button @click="showCreate = false" class="px-4 py-2 text-sm text-slate-500">Cancel</button>
-          <button @click="create" class="px-4 py-2 text-sm bg-navy-800 text-white rounded-lg">Create</button>
+          <button type="button" @click="showCreate = false" :disabled="creatingProject" class="px-4 py-2 text-sm text-slate-500 disabled:opacity-50">Cancel</button>
+          <button type="submit" :disabled="creatingProject" class="px-4 py-2 text-sm bg-navy-800 text-white rounded-lg disabled:cursor-not-allowed disabled:opacity-50">
+            {{ creatingProject ? 'Creating…' : 'Create' }}
+          </button>
         </div>
         <p class="text-xs text-slate-400 mt-3">
           After creating the project, open it to build its data-collection form(s) — every project gets its own,
           the same way MECPA's household survey is just one form under one project.
         </p>
-      </div>
+      </form>
     </div>
   </div>
 </template>
@@ -60,6 +75,8 @@ const auth = useAuthStore()
 const projects = ref([])
 const organizations = ref([])
 const showCreate = ref(false)
+const creatingProject = ref(false)
+const createError = ref('')
 const selectedOrgValue = ref(auth.selectedOrganizationId ? String(auth.selectedOrganizationId) : '')
 const form = ref({ code: '', name: '', theme: '', donor_funder: '' })
 
@@ -92,16 +109,38 @@ function setSelectedOrg(event) {
   load()
 }
 
+function openCreate() {
+  createError.value = ''
+  showCreate.value = true
+}
+
 async function create() {
+  createError.value = ''
+
   if (auth.isSuperAdmin && !auth.selectedOrganizationId) {
-    alert('Please select an organisation before creating a project.')
+    createError.value = 'Please select an organisation before creating a project.'
     return
   }
 
-  await api.post('/projects', form.value)
-  showCreate.value = false
-  form.value = { code: '', name: '', theme: '', donor_funder: '' }
-  load()
+  creatingProject.value = true
+  try {
+    const { data } = await api.post('/projects', form.value, { timeout: 15000 })
+    projects.value = [data, ...projects.value]
+    showCreate.value = false
+    form.value = { code: '', name: '', theme: '', donor_funder: '' }
+  } catch (error) {
+    const validationErrors = error.response?.data?.errors
+    createError.value = validationErrors
+      ? Object.values(validationErrors).flat().join(' ')
+      : error.response?.data?.message
+        || (['ECONNABORTED', 'ETIMEDOUT'].includes(error.code)
+          ? 'The request timed out. Check that MySQL is running and Laravel can connect to the database.'
+          : !error.response
+            ? 'Could not reach the API. Check that Laravel is running and VITE_API_URL is correct.'
+            : 'Unable to create the project. Please try again.')
+  } finally {
+    creatingProject.value = false
+  }
 }
 
 watch(() => auth.selectedOrganizationId, () => {

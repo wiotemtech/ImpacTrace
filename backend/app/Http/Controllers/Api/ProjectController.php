@@ -102,6 +102,23 @@ class ProjectController extends Controller
         return $project->load(['organization', 'forms', 'officers']);
     }
 
+    public function officerCandidates(Request $request, Project $project)
+    {
+        abort_unless($project->organization_id === $request->user()->organization_id, 404);
+
+        $assignedIds = $project->officers()->pluck('users.id');
+
+        return $project->organization->users()
+            ->where(function ($query) use ($assignedIds) {
+                $query->where(function ($eligible) {
+                    $eligible->whereIn('role', ['meo', 'po', 'fo'])
+                        ->where('is_active', true);
+                })->orWhereIn('id', $assignedIds);
+            })
+            ->orderBy('name')
+            ->get(['id', 'name', 'role', 'is_active']);
+    }
+
     public function update(Request $request, Project $project)
     {
         $effectiveOrgId = $this->effectiveOrgId($request);
